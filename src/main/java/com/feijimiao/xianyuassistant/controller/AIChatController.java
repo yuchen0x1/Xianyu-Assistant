@@ -49,7 +49,7 @@ public class AIChatController {
     private static final Pattern PROTECTED_DELIVERY_FRAGMENT = Pattern.compile(
             "(?:https?://|www\\.)[^\\s，。；！？]+"
                     + "|\\{[^{}\\r\\n]+}"
-                    + "|(?:卡密|提取码|账号|密码|订单号|兑换码)(?:\\s*[：:]\\s*|\\s+)[^\\r\\n，。；！？;]+?(?=[,.!?](?:\\s|$)|\\r?\\n|$|\\s+(?:卡密|提取码|账号|密码|订单号|兑换码)(?:\\s*[：:]|\\s+))"
+                    + "|(?:卡密|提取码|账号|密码|订单号|兑换码)(?:\\s*[：:]\\s*|\\s+)[^\\r\\n，。；！？;]{1,200}?(?=[,.!?](?:\\s|$)|\\r?\\n|$|\\s+(?:卡密|提取码|账号|密码|订单号|兑换码)(?:\\s*[：:]|\\s+))"
                     + "|[A-Za-z0-9][A-Za-z0-9._~:/?#\\[\\]@!$&'()*+,;=%+\\-]*",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern PROTECTED_DELIVERY_TOKEN = Pattern.compile(
@@ -57,7 +57,7 @@ public class AIChatController {
     private static final Pattern SENSITIVE_DELIVERY_FRAGMENT = Pattern.compile(
             "(?:https?://|www\\.)[^\\s，。；！？]+"
                     + "|\\{[^{}\\r\\n]+}"
-                    + "|(?:卡密|提取码|账号|密码|订单号|兑换码)(?:\\s*[：:]\\s*|\\s+)[^\\r\\n，。；！？;]+?(?=[,.!?](?:\\s|$)|\\r?\\n|$|\\s+(?:卡密|提取码|账号|密码|订单号|兑换码)(?:\\s*[：:]|\\s+))"
+                    + "|(?:卡密|提取码|账号|密码|订单号|兑换码)(?:\\s*[：:]\\s*|\\s+)[^\\r\\n，。；！？;]{1,200}?(?=[,.!?](?:\\s|$)|\\r?\\n|$|\\s+(?:卡密|提取码|账号|密码|订单号|兑换码)(?:\\s*[：:]|\\s+))"
                     + "|(?<![A-Za-z0-9])[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+[.,!?;]?(?![A-Za-z0-9])"
                     + "|(?<![A-Za-z0-9])(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}(?:/[A-Za-z0-9._~:/?#\\[\\]@!$&'()*+,;=%+\\-]*)?[.,!?;]?(?![A-Za-z0-9])"
                     + "|(?<![A-Za-z0-9])[A-Za-z0-9]*\\d[A-Za-z0-9._~:/?#\\[\\]@!$&'()*+,;=%+\\-]*(?![A-Za-z0-9])",
@@ -238,14 +238,16 @@ public class AIChatController {
         if (restored == null) {
             return ResultObject.failed("AI 未能完整保留链接、卡密或占位符，已保留原文");
         }
-        if (hasUnexpectedSensitiveFragments(restored, protectedContent)) {
-            return ResultObject.failed("AI 新增或改动了链接、卡密或占位符，已保留原文");
-        }
         if (restored.isBlank()) {
             return ResultObject.failed("AI 润色结果为空，已保留原文");
         }
+        // 长度检查必须排在正则扫描之前：restored 来自模型输出，长度不受输入约束，
+        // 先截断再扫描才不会把未定长文本交给字符类正则（CodeQL java/polynomial-redos）。
         if (restored.length() > MAX_DELIVERY_CONTENT_LENGTH) {
             return ResultObject.failed("AI 润色结果超过200字，已保留原文");
+        }
+        if (hasUnexpectedSensitiveFragments(restored, protectedContent)) {
+            return ResultObject.failed("AI 新增或改动了链接、卡密或占位符，已保留原文");
         }
 
         PolishDeliveryContentRespDTO resp = new PolishDeliveryContentRespDTO();

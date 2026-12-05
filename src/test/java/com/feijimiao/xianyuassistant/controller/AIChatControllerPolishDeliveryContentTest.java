@@ -216,6 +216,31 @@ class AIChatControllerPolishDeliveryContentTest {
         assertThat(overlong.getMsg()).contains("超过200字");
     }
 
+    /**
+     * 模型输出长度不受输入约束（输入上限 200 字，输出没有）。旧实现先拿这段未定长
+     * 文本跑 SENSITIVE_DELIVERY_FRAGMENT，其中 `[A-Za-z0-9]*\d` 在纯字母串上逐位
+     * 回溯，复杂度是平方级：12 万个 `a` 足够把请求线程卡住几十秒（CodeQL
+     * java/polynomial-redos 命中的就是这条路径）。现在长度检查排在正则之前。
+     */
+    @Test
+    void rejectsOverlongModelOutputBeforeRegexScanning() {
+        String original = "卡密：ABC123";
+        String pathological = "__XY_DELIVERY_LITERAL_0__" + "a".repeat(120_000);
+        when(dynamicAIChatClientManager.isAvailable()).thenReturn(true);
+        when(aiService.polishDeliveryContent(anyString())).thenReturn(pathological);
+
+        long startedAt = System.nanoTime();
+        ResultObject<AIChatController.PolishDeliveryContentRespDTO> result =
+                controller.polishDeliveryContent(request(original));
+        long elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000;
+
+        assertThat(result.getCode()).isEqualTo(500);
+        assertThat(result.getMsg()).contains("超过200字");
+        assertThat(elapsedMillis)
+                .as("超长输出必须在正则扫描之前被长度闸门拦下")
+                .isLessThan(2000);
+    }
+
     private AIChatController.PolishDeliveryContentReqDTO request(String content) {
         AIChatController.PolishDeliveryContentReqDTO req =
                 new AIChatController.PolishDeliveryContentReqDTO();
