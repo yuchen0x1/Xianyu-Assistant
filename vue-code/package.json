@@ -18,10 +18,14 @@
     "lint:check": "eslint . --cache"
   },
   "overrides": {
-    "minimatch": "^11.0.1"
+    "minimatch": "11.0.31",
+    "cross-spawn": "7.1.2",
+    "semver@>=7.0.0 <7.8.6": "7.8.6",
+    "parse5": "8.1.1",
+    "postcss-selector-parser@>=7.0.0 <7.1.8": "7.1.8"
   },
   "dependencies": {
-    "axios": "^1.21.1",
+    "axios": "^1.23.0",
     "vue": "^3.5.46",
     "vue-router": "^4.6.4"
   },
@@ -37,7 +41,7 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-vue": "~10.12.1",
     "jiti": "^2.7.0",
-    "jsdom": "^28.1.0",
+    "jsdom": "^31.3.0",
     "npm-run-all2": "^9.1.0",
     "prettier": "^3.10.1",
     "typescript": "~5.9.0",
